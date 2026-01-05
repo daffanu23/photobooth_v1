@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html>
+<body>
+    <h1>Ambil Foto</h1>
+    <h2 id="status">Pose 1 / ?</h2>
+    
+    <video id="video" autoplay playsinline style="transform: scaleX(-1); width: 100%; max-width: 500px;"></video>
+    <div id="countdown" style="font-size: 50px; color: red;"></div>
+    
+    <button id="btn-capture" onclick="startCaptureSequence()">Mulai Foto</button>
+    
+    <canvas id="tempCanvas" style="display:none;"></canvas>
+
+    <script src="config.js"></script>
+    <script>
+        const layoutKey = localStorage.getItem('selectedLayout');
+        const layoutData = CONFIG.layouts[layoutKey];
+        
+        let photos = []; 
+        let currentShot = 0;
+        
+        navigator.mediaDevices.getUserMedia({ video: true }).then(stream => {
+            document.getElementById('video').srcObject = stream;
+        });
+
+        document.getElementById('status').innerText = `Siap untuk ${layoutData.name} (${layoutData.photoCount} Pose)`;
+
+        function startCaptureSequence() {
+            document.getElementById('btn-capture').style.display = 'none';
+            runTimerAndCapture();
+        }
+
+        function runTimerAndCapture() {
+            let count = 3; // Timer 3 detik
+            const timerEl = document.getElementById('countdown');
+            
+            document.getElementById('status').innerText = `Pose ${currentShot + 1} dari ${layoutData.photoCount}`;
+            
+            const interval = setInterval(() => {
+                timerEl.innerText = count;
+                if (count === 0) {
+                    clearInterval(interval);
+                    timerEl.innerText = "CEKREK!";
+                    capturePhoto();
+                }
+                count--;
+            }, 1000);
+        }
+
+        function capturePhoto() {
+            const video = document.getElementById('video');
+            const canvas = document.getElementById('tempCanvas');
+            const ctx = canvas.getContext('2d');
+
+            // Set ukuran canvas sesuai resolusi video asli
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+
+            // Gambar video ke canvas (Mirroring)
+            ctx.translate(canvas.width, 0);
+            ctx.scale(-1, 1);
+            ctx.drawImage(video, 0, 0);
+
+            photos.push(canvas.toDataURL('image/png'));
+            currentShot++;
+
+            if (currentShot < layoutData.photoCount) {
+                setTimeout(runTimerAndCapture, 1000);
+            } else {
+                localStorage.setItem('capturedPhotos', JSON.stringify(photos));
+                window.location.href = 'editor.html';
+            }
+        }
+    </script>
+</body>
+</html>

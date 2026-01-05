@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Upload Foto</title>
+    <style>
+        body { text-align: center; font-family: sans-serif; padding: 20px; }
+        #preview { 
+            width: 100%; max-width: 300px; height: 300px; 
+            object-fit: contain; border: 2px dashed #ccc; margin: 20px auto;
+            display: flex; align-items: center; justify-content: center;
+            background-color: #f9f9f9;
+        }
+        #preview img { max-width: 100%; max-height: 100%; }
+        input[type="file"] { display: none; }
+        .btn-upload {
+            padding: 15px 30px; font-size: 16px; background: #007BFF; color: white;
+            border: none; cursor: pointer; border-radius: 5px;
+            margin-top: 10px;
+        }
+        .btn-upload:disabled { background-color: #ccc; cursor: not-allowed; }
+        h3 { color: #333; }
+    </style>
+</head>
+<body>
+    <h1>Upload Foto</h1>
+    <h3 id="status">Menunggu data...</h3>
+
+    <div id="preview">
+        <span style="color: #999;">Preview Foto Muncul Disini</span>
+    </div>
+    
+    <input type="file" id="fileInput" accept="image/*">
+    
+    <button id="uploadBtn" class="btn-upload" onclick="document.getElementById('fileInput').click()">
+        Pilih File Foto 1
+    </button>
+
+    <script src="config.js"></script>
+    <script>
+        const layoutKey = localStorage.getItem('selectedLayout');
+        if (!layoutKey || !CONFIG.layouts[layoutKey]) {
+            alert("Layout belum dipilih!");
+            window.location.href = 'index.html';
+        }
+
+        const layoutData = CONFIG.layouts[layoutKey];
+        let photos = []; 
+        let currentShot = 0;
+
+        const statusEl = document.getElementById('status');
+        const previewEl = document.getElementById('preview');
+        const btnEl = document.getElementById('uploadBtn');
+        const inputEl = document.getElementById('fileInput');
+
+        updateStatusUI();
+
+        inputEl.addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            btnEl.disabled = true;
+            btnEl.innerText = "Mengompresi..."; // Feedback user
+
+            const reader = new FileReader();
+            reader.onload = function(event) {
+                // Saat file terbaca, jangan langsung simpan!
+                // Kita kompres dulu pakai Helper Function
+                compressImage(event.target.result, 800, 0.7).then(compressedData => {
+                    
+                    // 1. Tampilkan Preview (pakai yg sudah dikompres)
+                    previewEl.innerHTML = `<img src="${compressedData}">`;
+
+                    // 2. Simpan Data Kecil
+                    photos.push(compressedData);
+                    currentShot++;
+
+                    // 3. Logika Selesai / Lanjut
+                    if (currentShot >= layoutData.photoCount) {
+                        finishUploadSequence();
+                    } else {
+                        prepareNextShot();
+                    }
+                });
+            };
+            reader.readAsDataURL(file);
+        });
+
+        function finishUploadSequence() {
+            statusEl.innerText = "Selesai! Sedang memproses...";
+            btnEl.style.display = 'none';
+
+            setTimeout(() => {
+                try {
+                    // Coba simpan ke LocalStorage
+                    localStorage.setItem('capturedPhotos', JSON.stringify(photos));
+                    window.location.href = 'editor.html';
+                } catch (e) {
+                    // Jika masih error (misal storage penuh banget), kasih tau user
+                    alert("Gagal menyimpan foto: Storage Penuh. Coba gunakan foto resolusi lebih rendah.");
+                    console.error(e);
+                    // Reset agar bisa coba lagi
+                    location.reload(); 
+                }
+            }, 500);
+        }
+
+        function prepareNextShot() {
+            setTimeout(() => {
+                inputEl.value = ''; 
+                previewEl.innerHTML = '<span style="color: #999;">Preview Foto Selanjutnya</span>';
+                btnEl.disabled = false;
+                updateStatusUI();
+            }, 800);
+        }
+
+        function updateStatusUI() {
+            statusEl.innerText = `Foto ${currentShot + 1} dari ${layoutData.photoCount}`;
+            btnEl.innerText = `Pilih File Foto ${currentShot + 1}`;
+        }
+
+        // --- HELPER: FUNGSI KOMPRESI GAMBAR ---
+        // Ini mengubah gambar besar menjadi max lebar 800px & format JPEG (lebih kecil dari PNG)
+        function compressImage(base64Str, maxWidth = 800, quality = 0.7) {
+            return new Promise((resolve) => {
+                const img = new Image();
+                img.src = base64Str;
+                img.onload = () => {
+                    const canvas = document.createElement('canvas');
+                    let width = img.width;
+                    let height = img.height;
+
+                    // Hitung aspek rasio baru
+                    if (width > maxWidth) {
+                        height *= maxWidth / width;
+                        width = maxWidth;
+                    }
+
+                    canvas.width = width;
+                    canvas.height = height;
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0, width, height);
+                    
+                    // Convert ke JPEG dengan kualitas 70% (0.7)
+                    resolve(canvas.toDataURL('image/jpeg', quality));
+                };
+            });
+        }
+    </script>
+</body>
+</html>

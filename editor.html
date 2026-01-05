@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html>
+<style>
+    /* Biar canvas responsif di layar HP/Laptop saat editing */
+    canvas { 
+        border: 1px solid #ccc; 
+        max-width: 100%; 
+        height: auto; 
+        box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+    }
+    .controls { margin-top: 20px; }
+    button { padding: 10px 20px; margin: 5px; cursor: pointer; }
+</style>
+<body>
+    <div style="text-align: center; padding: 20px;">
+        <h1>Editor Foto</h1>
+        
+        <canvas id="finalCanvas"></canvas>
+        
+        <div class="controls">
+            <h3>Ganti Warna Frame:</h3>
+            <div id="frame-options"></div>
+            <br>
+            <button onclick="downloadImage()" style="background-color: #4CAF50; color: white; border: none;">Download Hasil</button>
+            <button onclick="location.href='index.html'">Ulangi dari Awal</button>
+        </div>
+    </div>
+
+    <script src="config.js"></script>
+    <script>
+        const layoutKey = localStorage.getItem('selectedLayout');
+        const layoutData = CONFIG.layouts[layoutKey];
+        // Ambil data foto. Jika null (user langsung buka link ini), pakai array kosong biar gak error
+        const photos = JSON.parse(localStorage.getItem('capturedPhotos') || "[]");
+        
+        const canvas = document.getElementById('finalCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // 1. Set Ukuran Canvas
+        canvas.width = layoutData.width;
+        canvas.height = layoutData.height;
+
+        let currentFrameColor = '#ffffff'; 
+
+        /**
+         * FUNGSI PENTING: drawImageProp (Object Fit: Cover)
+         * Fungsi ini menghitung crop otomatis agar gambar tidak gepeng.
+         * * @param {CanvasRenderingContext2D} ctx - Context canvas
+         * @param {Image} img - Objek gambar sumber
+         * @param {Number} x - Posisi X tujuan
+         * @param {Number} y - Posisi Y tujuan
+         * @param {Number} w - Lebar tujuan
+         * @param {Number} h - Tinggi tujuan
+         */
+        function drawImageProp(ctx, img, x, y, w, h) {
+            // 1. Hitung rasio
+            const renderRatio = w / h;
+            const imgRatio = img.width / img.height;
+            
+            let sx, sy, sw, sh;
+
+            // 2. Logika Crop
+            if (imgRatio > renderRatio) {
+                // Gambar lebih lebar dari kotak tujuan -> Crop kiri & kanan
+                sh = img.height;
+                sw = img.height * renderRatio;
+                sx = (img.width - sw) / 2; // Ambil tengah horizontal
+                sy = 0;
+            } else {
+                // Gambar lebih tinggi dari kotak tujuan -> Crop atas & bawah
+                sw = img.width;
+                sh = img.width / renderRatio;
+                sx = 0;
+                sy = (img.height - sh) / 2; // Ambil tengah vertikal
+            }
+
+            // 3. Gambar ke canvas dengan parameter cropping
+            // drawImage(img, sourceX, sourceY, sourceWidth, sourceHeight, destX, destY, destWidth, destHeight)
+            ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h);
+        }
+
+        function renderCanvas() {
+            // A. Gambar Background
+            ctx.fillStyle = currentFrameColor;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // B. Gambar Foto User (Looping)
+            let loadedCount = 0;
+            
+            if (photos.length === 0) {
+                // Placeholder jika tidak ada foto (untuk testing)
+                ctx.fillStyle = "#ddd";
+                layoutData.positions.forEach(pos => ctx.fillRect(pos.x, pos.y, pos.w, pos.h));
+                return;
+            }
+
+            photos.forEach((photoData, index) => {
+                const img = new Image();
+                img.onload = () => {
+                    const pos = layoutData.positions[index];
+                    
+                    // PANGGIL FUNGSI CROP DISINI
+                    drawImageProp(ctx, img, pos.x, pos.y, pos.w, pos.h);
+                };
+                img.src = photoData;
+            });
+        }
+
+        // Generate Tombol Warna Frame
+        const frameContainer = document.getElementById('frame-options');
+        CONFIG.frames.forEach(frame => {
+            const btn = document.createElement('button');
+            btn.innerText = frame.name;
+            btn.style.border = "1px solid #000";
+            
+            // Visualisasi warna di tombol
+            if(frame.type === 'color') {
+                btn.style.backgroundColor = frame.value;
+                // Biar teks terbaca jika warna gelap
+                btn.style.color = isDark(frame.value) ? 'white' : 'black';
+            }
+            
+            btn.onclick = () => {
+                if(frame.type === 'color') {
+                    currentFrameColor = frame.value;
+                    renderCanvas(); 
+                }
+            };
+            frameContainer.appendChild(btn);
+        });
+
+        // Helper kecil untuk cek warna gelap/terang (opsional, biar UI bagus)
+        function isDark(color) {
+            // Logika sederhana mendeteksi hex color
+            const c = color.substring(1);      
+            const rgb = parseInt(c, 16);   
+            const r = (rgb >> 16) & 0xff;  
+            const g = (rgb >>  8) & 0xff;  
+            const b = (rgb >>  0) & 0xff; 
+            const luma = 0.2126 * r + 0.7152 * g + 0.0722 * b; 
+            return luma < 128;
+        }
+
+        // Render awal
+        // Kita beri sedikit delay agar image object sempat terinisialisasi
+        setTimeout(renderCanvas, 100);
+
+        function downloadImage() {
+            const link = document.createElement('a');
+            const timestamp = new Date().getTime();
+            link.download = `photobooth-${timestamp}.png`;
+            link.href = canvas.toDataURL('image/png', 1.0); // Kualitas maksimum
+            link.click();
+        }
+    </script>
+</body>
+</html>

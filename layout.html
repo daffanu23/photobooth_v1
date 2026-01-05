@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html>
+<head><title>Pilih Layout</title></head>
+<body style="text-align: center; font-family: sans-serif;">
+    <h1>Pilih Layout Foto</h1>
+    <div id="layout-container"></div>
+
+    <script src="config.js"></script>
+    <script>
+        const container = document.getElementById('layout-container');
+        const method = localStorage.getItem('selectedMethod'); // 'camera' atau 'upload'
+
+        // Generate tombol layout dari config.js
+        for (let key in CONFIG.layouts) {
+            const layout = CONFIG.layouts[key];
+            
+            const btn = document.createElement('button');
+            btn.innerHTML = `<b>${layout.name}</b><br>(${layout.photoCount} Foto)`;
+            btn.style.margin = "10px";
+            btn.style.padding = "20px";
+            btn.style.width = "150px";
+            btn.style.cursor = "pointer";
+            
+            btn.onclick = () => {
+                localStorage.setItem('selectedLayout', key);
+                // Reset data foto lama agar bersih
+                localStorage.removeItem('capturedPhotos'); 
+
+                // LOGIKA PERCABANGAN UTAMA
+                if (method === 'upload') {
+                    window.location.href = 'upload.html';
+                } else {
+                    window.location.href = 'camera.html';
+                }
+            };
+            container.appendChild(btn);
+        }
+    </script>
+</body>
+</html>
